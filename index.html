@@ -339,6 +339,48 @@
       border-radius: 11px;
       padding: 10px 12px;
       background: #fff;
+      display: flex;
+      gap: 8px;
+      align-items: flex-start;
+      justify-content: space-between;
+    }
+    .item-actions {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-shrink: 0;
+    }
+    .edit-btn {
+      border: 1px solid var(--border);
+      background: #f8fafc;
+      color: var(--muted);
+      padding: 5px 8px;
+      border-radius: 8px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .edit-btn:hover { background: #e2e8f0; color: var(--text); }
+    .rule-box {
+      background: #f0fdfa;
+      border: 1px solid #99f6e4;
+      border-radius: 10px;
+      padding: 9px 11px;
+      margin-top: 8px;
+    }
+    .rule-check {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      font-weight: 700;
+      color: #0f766e;
+      cursor: pointer;
+      margin-bottom: 6px;
+    }
+    .btn-danger {
+      background: #fef2f2;
+      border-color: #fecaca;
+      color: #dc2626;
     }
     .archive-body { font-size: 13px; color: #334155; white-space: pre-wrap; margin-top: 3px; }
     .archive-tags { margin-top: 5px; font-size: 11px; color: var(--primary); font-weight: 600; }
@@ -449,6 +491,41 @@
       <div class="modal-actions">
         <button class="icon-btn" onclick="closeModal('addTaskModal')">取消</button>
         <button class="icon-btn primary" onclick="submitNewTask()">儲存同步</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 修正與教導 AI Modal -->
+  <div id="editModal" class="modal-backdrop">
+    <div class="modal">
+      <h3 id="editModalTitle">✏️ 修正與教導 AI</h3>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+        <div class="field"><label>正確分類</label><select id="editCategory"></select></div>
+        <div id="editPriorityWrap" class="field">
+          <label>優先級</label>
+          <select id="editPriority"><option value="高">高</option><option value="中">中</option><option value="低">低</option></select>
+        </div>
+      </div>
+      <div class="field"><label id="editTitleLabel">內容</label><textarea id="editTitleInput" rows="2"></textarea></div>
+      <div id="editSummaryWrap" class="field" style="display:none;"><label>重點紀要</label><textarea id="editSummaryInput" rows="3"></textarea></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+        <div class="field"><label id="editPeopleLabel">負責人 / 人名</label><input id="editPeopleInput" type="text" /></div>
+        <div id="editDueWrap" class="field"><label>期限</label><input id="editDueInput" type="text" /></div>
+        <div id="editTagsWrap" class="field" style="display:none;"><label>關鍵字標籤</label><input id="editTagsInput" type="text" /></div>
+      </div>
+      <div class="rule-box">
+        <label class="rule-check">
+          <input id="editRememberRule" type="checkbox" checked />
+          記住規則，讓 AI 下次不再分錯或認錯人
+        </label>
+        <input id="editCustomRule" type="text" placeholder="選填：補充說明給 AI（例如：某群組一律歸工程管考）" style="width:100%;padding:7px 9px;border:1px solid #99f6e4;border-radius:8px;font-size:12px;" />
+      </div>
+      <div class="modal-actions" style="justify-content:space-between;">
+        <button class="icon-btn btn-danger" onclick="deleteEditingItem()">🗑️ 刪除</button>
+        <div style="display:flex;gap:8px;">
+          <button class="icon-btn" onclick="closeModal('editModal')">取消</button>
+          <button class="icon-btn primary" onclick="submitEdit()">儲存修正</button>
+        </div>
       </div>
     </div>
   </div>
@@ -712,9 +789,12 @@
                 <div class="item-title">${escapeHtml(t.task)}</div>
                 <div class="item-sub">${escapeHtml(t.date)} · ${escapeHtml(t.source_note || '')}${att}</div>
               </div>
-              <select class="status-select st-${escapeAttr(t.status)}" onchange="updateStatus(${t.row_index}, this.value, ${escapeAttr(JSON.stringify(t.task))})">
-                ${['待辦', '進行中', '已完成', '暫緩'].map(s => `<option value="${s}" ${t.status === s ? 'selected' : ''}>${s}</option>`).join('')}
-              </select>
+              <div class="item-actions">
+                <select class="status-select st-${escapeAttr(t.status)}" onchange="updateStatus(${t.row_index}, this.value, ${escapeAttr(JSON.stringify(t.task))})">
+                  ${['待辦', '進行中', '已完成', '暫緩'].map(s => `<option value="${s}" ${t.status === s ? 'selected' : ''}>${s}</option>`).join('')}
+                </select>
+                <button class="edit-btn" title="修正分類或人名" onclick="openEditModal('task', ${t.row_index})">✏️</button>
+              </div>
             </div>
           `;
         }).join('') + '</div>';
@@ -727,16 +807,21 @@
           const att = w.attachment_url ? ` · <a class="link-btn" href="${escapeAttr(w.attachment_url)}" target="_blank">📎 附件</a>` : '';
           return `
             <div class="archive-item">
-              <div class="meta-row">
-                <span class="pill pill-cat">${escapeHtml(w.category)}</span>
-                <span>${escapeHtml(w.date)}</span>
-                <span>${escapeHtml(w.source)}</span>
-                ${w.people ? `<span>👥 ${escapeHtml(w.people)}</span>` : ''}
-                ${att}
+              <div class="item-main">
+                <div class="meta-row">
+                  <span class="pill pill-cat">${escapeHtml(w.category)}</span>
+                  <span>${escapeHtml(w.date)}</span>
+                  <span>${escapeHtml(w.source)}</span>
+                  ${w.people ? `<span>👥 ${escapeHtml(w.people)}</span>` : ''}
+                  ${att}
+                </div>
+                <div class="item-title">${escapeHtml(w.title)}</div>
+                <div class="archive-body">${escapeHtml(w.summary)}</div>
+                ${w.tags ? `<div class="archive-tags">${escapeHtml(w.tags)}</div>` : ''}
               </div>
-              <div class="item-title">${escapeHtml(w.title)}</div>
-              <div class="archive-body">${escapeHtml(w.summary)}</div>
-              ${w.tags ? `<div class="archive-tags">${escapeHtml(w.tags)}</div>` : ''}
+              <div class="item-actions">
+                <button class="edit-btn" title="修正分類或人名" onclick="openEditModal('archive', ${w.row_index})">✏️</button>
+              </div>
             </div>
           `;
         }).join('') + '</div>';
@@ -770,6 +855,131 @@
     }
 
     function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+    let editingCtx = null;
+
+    function openEditModal(kind, rowIndex) {
+      const item = kind === 'task'
+        ? state.actionItems.find(x => x.row_index === rowIndex)
+        : state.workArchive.find(x => x.row_index === rowIndex);
+      if (!item) return;
+
+      editingCtx = { kind, rowIndex, item };
+      const cats = state.categories.map(c => c.name);
+      if (item.category && !cats.includes(item.category)) cats.push(item.category);
+      document.getElementById('editCategory').innerHTML = cats
+        .map(c => `<option value="${escapeAttr(c)}" ${item.category === c ? 'selected' : ''}>${escapeHtml(c)}</option>`)
+        .join('');
+
+      document.getElementById('editRememberRule').checked = true;
+      document.getElementById('editCustomRule').value = '';
+
+      if (kind === 'task') {
+        document.getElementById('editModalTitle').textContent = '✏️ 修正待辦事項與教導 AI';
+        document.getElementById('editPriorityWrap').style.display = 'block';
+        document.getElementById('editPriority').value = item.priority || '中';
+        document.getElementById('editTitleLabel').textContent = '待辦事項內容';
+        document.getElementById('editTitleInput').value = item.task || '';
+        document.getElementById('editSummaryWrap').style.display = 'none';
+        document.getElementById('editPeopleLabel').textContent = '負責人';
+        document.getElementById('editPeopleInput').value = item.assignee || '';
+        document.getElementById('editDueWrap').style.display = 'block';
+        document.getElementById('editDueInput').value = item.due_date || '';
+        document.getElementById('editTagsWrap').style.display = 'none';
+      } else {
+        document.getElementById('editModalTitle').textContent = '✏️ 修正歸檔紀錄與教導 AI';
+        document.getElementById('editPriorityWrap').style.display = 'none';
+        document.getElementById('editTitleLabel').textContent = '主題標題';
+        document.getElementById('editTitleInput').value = item.title || '';
+        document.getElementById('editSummaryWrap').style.display = 'block';
+        document.getElementById('editSummaryInput').value = item.summary || '';
+        document.getElementById('editPeopleLabel').textContent = '相關人員';
+        document.getElementById('editPeopleInput').value = item.people || '';
+        document.getElementById('editDueWrap').style.display = 'none';
+        document.getElementById('editTagsWrap').style.display = 'block';
+        document.getElementById('editTagsInput').value = item.tags || '';
+      }
+      document.getElementById('editModal').classList.add('open');
+    }
+
+    async function submitEdit() {
+      if (!editingCtx) return;
+      const { kind, rowIndex, item } = editingCtx;
+      const rememberRule = document.getElementById('editRememberRule').checked;
+      const customRule = document.getElementById('editCustomRule').value.trim();
+
+      const body = kind === 'task'
+        ? {
+            id_token: idToken,
+            action: 'edit_task',
+            row_index: rowIndex,
+            orig_task: item.task,
+            category: document.getElementById('editCategory').value,
+            priority: document.getElementById('editPriority').value,
+            task: document.getElementById('editTitleInput').value.trim(),
+            assignee: document.getElementById('editPeopleInput').value.trim(),
+            due_date: document.getElementById('editDueInput').value.trim(),
+            remember_rule: rememberRule,
+            custom_rule: customRule
+          }
+        : {
+            id_token: idToken,
+            action: 'edit_archive',
+            row_index: rowIndex,
+            orig_title: item.title,
+            category: document.getElementById('editCategory').value,
+            title: document.getElementById('editTitleInput').value.trim(),
+            summary: document.getElementById('editSummaryInput').value.trim(),
+            people: document.getElementById('editPeopleInput').value.trim(),
+            tags: document.getElementById('editTagsInput').value.trim(),
+            remember_rule: rememberRule,
+            custom_rule: customRule
+          };
+
+      try {
+        const resp = await fetch(GAS_API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(body)
+        });
+        const res = await resp.json();
+        if (res.status === 'unauthorized') { signOut(); showAuthError(res.message || '請重新登入'); return; }
+        if (res.status !== 'ok') throw new Error(res.message || '儲存失敗');
+        closeModal('editModal');
+        const savedRules = res.result && res.result.rules_saved ? res.result.rules_saved : 0;
+        showToast(savedRules > 0 ? `✅ 已修正並讓 AI 記住 ${savedRules} 條規則！` : '✅ 已修正並同步試算表');
+        loadData();
+      } catch (err) {
+        showToast('❌ ' + err.message);
+      }
+    }
+
+    async function deleteEditingItem() {
+      if (!editingCtx) return;
+      if (!confirm('確定要刪除這筆紀錄嗎？（不會影響 Raw_Logs 原始對話）')) return;
+      const { kind, rowIndex, item } = editingCtx;
+      try {
+        const resp = await fetch(GAS_API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            id_token: idToken,
+            action: 'delete_item',
+            sheet_type: kind === 'archive' ? 'archive' : 'action',
+            row_index: rowIndex,
+            verify_text: kind === 'archive' ? item.title : item.task
+          })
+        });
+        const res = await resp.json();
+        if (res.status === 'unauthorized') { signOut(); showAuthError(res.message || '請重新登入'); return; }
+        if (res.status !== 'ok') throw new Error(res.message || '刪除失敗');
+        closeModal('editModal');
+        showToast('🗑️ 已刪除該筆紀錄');
+        loadData();
+      } catch (err) {
+        showToast('❌ ' + err.message);
+      }
+    }
 
     function openAddTaskModal() {
       const sel = document.getElementById('newCategory');
