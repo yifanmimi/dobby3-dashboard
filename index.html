@@ -1,0 +1,888 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>多比3號｜工作分類與待辦看板</title>
+  <style>
+    :root {
+      --bg: #f4f6fa;
+      --surface: #ffffff;
+      --text: #1e293b;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --primary: #0f766e;
+      --primary-soft: #ccfbf1;
+      --danger: #dc2626;
+      --danger-soft: #fee2e2;
+      --warn: #d97706;
+      --warn-soft: #fef3c7;
+      --ok: #16a34a;
+      --ok-soft: #dcfce7;
+      --radius: 16px;
+      --shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft JhengHei", "Noto Sans TC", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 20px;
+    }
+    .topbar-inner {
+      max-width: 1200px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .brand-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #0d9488, #0284c7);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-size: 20px;
+      font-weight: 700;
+      box-shadow: 0 4px 10px rgba(13, 148, 136, 0.25);
+    }
+    .brand h1 {
+      margin: 0;
+      font-size: 18px;
+      line-height: 1.2;
+    }
+    .brand small {
+      color: var(--muted);
+      font-size: 12px;
+    }
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    .search-box {
+      padding: 8px 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 14px;
+      min-width: 190px;
+      background: #fff;
+      outline: none;
+    }
+    .search-box:focus { border-color: var(--primary); }
+    .btn {
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text);
+      padding: 8px 13px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: all 0.15s ease;
+    }
+    .btn:hover { background: #f8fafc; border-color: #cbd5e1; }
+    .btn-primary {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+    }
+    .btn-primary:hover { background: #115e59; }
+
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 20px 16px 60px;
+    }
+
+    /* Summary Strip */
+    .summary-strip {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 12px;
+      margin-bottom: 22px;
+    }
+    .stat-card {
+      background: var(--surface);
+      border-radius: 14px;
+      padding: 14px 16px;
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow);
+    }
+    .stat-label { font-size: 12px; color: var(--muted); font-weight: 600; }
+    .stat-num { font-size: 26px; font-weight: 800; margin-top: 2px; }
+    .stat-num.danger { color: var(--danger); }
+    .stat-num.primary { color: var(--primary); }
+    .stat-num.ok { color: var(--ok); }
+
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 22px 0 12px;
+    }
+    .section-head h2 {
+      margin: 0;
+      font-size: 16px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* Category Cards Grid */
+    .cat-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 14px;
+    }
+    .cat-card {
+      background: var(--surface);
+      border-radius: var(--radius);
+      border: 2px solid transparent;
+      box-shadow: var(--shadow);
+      padding: 16px;
+      cursor: pointer;
+      transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      position: relative;
+      overflow: hidden;
+    }
+    .cat-card::before {
+      content: "";
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 5px;
+      background: var(--accent, #0f766e);
+    }
+    .cat-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 10px 24px rgba(15, 23, 42, 0.1);
+    }
+    .cat-card.active {
+      border-color: var(--accent, #0f766e);
+      background: #f8fffe;
+    }
+    .cat-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .cat-title {
+      font-size: 16px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      background: #f1f5f9;
+      color: var(--muted);
+    }
+    .badge.has-todo { background: var(--danger-soft); color: var(--danger); }
+    .badge.all-clear { background: var(--ok-soft); color: var(--ok); }
+    .cat-preview {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 13px;
+    }
+    .cat-preview li {
+      display: flex;
+      align-items: flex-start;
+      gap: 6px;
+      color: #334155;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .cat-preview li span.txt {
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .cat-footer {
+      margin-top: auto;
+      padding-top: 8px;
+      border-top: 1px dashed var(--border);
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    /* Detail Panel */
+    .detail-panel {
+      margin-top: 24px;
+      background: var(--surface);
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow);
+      padding: 18px;
+    }
+    .tabs {
+      display: flex;
+      gap: 8px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 12px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .tab-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+    .tab-btn {
+      padding: 7px 14px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: #fff;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      color: var(--muted);
+    }
+    .tab-btn.active {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+    }
+
+    .task-list, .archive-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .task-item {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: flex-start;
+      justify-content: space-between;
+      background: #fff;
+    }
+    .task-item.done { opacity: 0.6; background: #f8fafc; }
+    .task-item.done .task-title { text-decoration: line-through; }
+    .task-main { flex: 1; min-width: 220px; }
+    .task-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+      margin-bottom: 5px;
+      font-size: 12px;
+    }
+    .pill {
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-weight: 700;
+      font-size: 11px;
+    }
+    .pill-high { background: var(--danger-soft); color: var(--danger); }
+    .pill-mid { background: var(--warn-soft); color: var(--warn); }
+    .pill-low { background: #e0f2fe; color: #0369a1; }
+    .pill-cat { background: #f1f5f9; color: #334155; }
+    .task-title { font-size: 15px; font-weight: 700; margin-bottom: 4px; }
+    .task-sub { font-size: 12px; color: var(--muted); }
+    .status-select {
+      padding: 6px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      background: #fff;
+    }
+    .status-select.st-待辦 { border-color: #f87171; color: #b91c1c; background: #fef2f2; }
+    .status-select.st-進行中 { border-color: #fbbf24; color: #b45309; background: #fffbeb; }
+    .status-select.st-已完成 { border-color: #4ade80; color: #15803d; background: #f0fdf4; }
+
+    .archive-item {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 13px 15px;
+      background: #fff;
+    }
+    .archive-title { font-size: 15px; font-weight: 800; margin: 4px 0; }
+    .archive-summary { font-size: 14px; color: #334155; white-space: pre-wrap; }
+    .archive-tags { margin-top: 6px; font-size: 12px; color: var(--primary); font-weight: 600; }
+
+    .empty-state {
+      text-align: center;
+      padding: 36px 16px;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    /* Modals */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.5);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 50;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: #fff;
+      border-radius: 16px;
+      max-width: 480px;
+      width: 100%;
+      padding: 20px;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.2);
+    }
+    .modal h3 { margin: 0 0 12px; font-size: 17px; }
+    .field { margin-bottom: 12px; }
+    .field label { display: block; font-size: 13px; font-weight: 700; margin-bottom: 4px; }
+    .field input, .field select, .field textarea {
+      width: 100%;
+      padding: 9px 11px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 14px;
+      font-family: inherit;
+    }
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 16px;
+    }
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: #0f172a;
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      display: none;
+      z-index: 100;
+    }
+    .toast.show { display: block; }
+    .link-btn {
+      color: #0284c7;
+      text-decoration: none;
+      font-weight: 600;
+      font-size: 12px;
+    }
+    .link-btn:hover { text-decoration: underline; }
+    @media (max-width: 600px) {
+      .search-box { width: 100%; }
+      .cat-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-icon">多</div>
+        <div>
+          <h1>多比3號｜工作分類看板</h1>
+          <small id="lastUpdated">尚未連線至試算表</small>
+        </div>
+      </div>
+      <div class="actions">
+        <input id="searchInput" class="search-box" type="search" placeholder="🔍 搜尋待辦、關鍵字、人名..." />
+        <button class="btn btn-primary" onclick="openAddTaskModal()">＋ 新增待辦</button>
+        <button class="btn" onclick="loadData()">🔄 重新整理</button>
+        <button class="btn" onclick="openSettingsModal()">⚙️ 連線設定</button>
+        <a id="sheetLinkBtn" class="btn" href="#" target="_blank" style="display:none;text-decoration:none;">📊 試算表</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="summary-strip">
+      <div class="stat-card">
+        <div class="stat-label">未完成待辦</div>
+        <div id="statPending" class="stat-num primary">-</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">高優先級待辦</div>
+        <div id="statHigh" class="stat-num danger">-</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">已完成待辦</div>
+        <div id="statDone" class="stat-num ok">-</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">工作歸類紀要</div>
+        <div id="statArchive" class="stat-num">-</div>
+      </div>
+    </section>
+
+    <div class="section-head">
+      <h2>🗂️ 工作分類卡片（點擊卡片篩選詳細內容）</h2>
+      <button id="clearCatBtn" class="btn" style="display:none;" onclick="selectCategory('')">顯示全部分類</button>
+    </div>
+    <section id="categoryGrid" class="cat-grid"></section>
+
+    <section class="detail-panel">
+      <div class="tabs">
+        <div class="tab-btns">
+          <button id="tabTasks" class="tab-btn active" onclick="switchTab('tasks')">✅ 待辦事項 (<span id="countTasks">0</span>)</button>
+          <button id="tabArchive" class="tab-btn" onclick="switchTab('archive')">📚 工作歸類紀錄 (<span id="countArchive">0</span>)</button>
+        </div>
+        <label style="font-size:13px;color:var(--muted);display:flex;align-items:center;gap:6px;cursor:pointer;">
+          <input id="showDoneToggle" type="checkbox" onchange="renderDetails()" />
+          顯示已完成待辦
+        </label>
+      </div>
+      <div id="detailTitle" style="font-weight:800;font-size:15px;margin-bottom:12px;color:var(--primary);">全部分類</div>
+      <div id="detailContent"></div>
+    </section>
+  </main>
+
+  <!-- 連線設定 Modal -->
+  <div id="settingsModal" class="modal-backdrop">
+    <div class="modal">
+      <h3>⚙️ 連結 Google Sheets（GAS API 設定）</h3>
+      <p style="font-size:13px;color:var(--muted);margin-top:0;">
+        設定會只儲存在你這台裝置的瀏覽器本機（localStorage），不會公開上傳到 GitHub。
+      </p>
+      <div class="field">
+        <label>GAS Web App 網址（結尾為 /exec）</label>
+        <input id="cfgGasUrl" type="url" placeholder="https://script.google.com/macros/s/.../exec" />
+      </div>
+      <div class="field">
+        <label>安全密鑰（Code.gs 裡的 WEBHOOK_SECRET）</label>
+        <input id="cfgSecret" type="password" placeholder="請輸入你設定的 WEBHOOK_SECRET" />
+      </div>
+      <div class="modal-actions">
+        <button class="btn" onclick="closeModal('settingsModal')">取消</button>
+        <button class="btn btn-primary" onclick="saveSettings()">儲存並載入資料</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 手動新增待辦 Modal -->
+  <div id="addTaskModal" class="modal-backdrop">
+    <div class="modal">
+      <h3>＋ 手動新增待辦事項</h3>
+      <div class="field">
+        <label>所屬分類</label>
+        <select id="newCategory"></select>
+      </div>
+      <div class="field">
+        <label>待辦事項內容 *</label>
+        <textarea id="newTask" rows="2" placeholder="例如：週五前繳交工程管考進度表"></textarea>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+        <div class="field">
+          <label>優先級</label>
+          <select id="newPriority">
+            <option value="高">高</option>
+            <option value="中" selected>中</option>
+            <option value="低">低</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>負責人</label>
+          <input id="newAssignee" type="text" value="我" />
+        </div>
+      </div>
+      <div class="field">
+        <label>期限</label>
+        <input id="newDue" type="text" placeholder="例如：2026-12-05 或 本週五前" />
+      </div>
+      <div class="modal-actions">
+        <button class="btn" onclick="closeModal('addTaskModal')">取消</button>
+        <button class="btn btn-primary" onclick="submitNewTask()">新增並同步試算表</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    // 分類預設外觀（在 Google Sheets Config 新增的新分類也會自動輪流配色與圖示）
+    const CATEGORY_STYLES = {
+      '工程管考': { icon: '🏗️', color: '#0284c7' },
+      '家庭':     { icon: '🏠', color: '#ea580c' },
+      '中原系友': { icon: '🎓', color: '#7c3aed' },
+      '朋友':     { icon: '🤝', color: '#db2777' },
+      '農工中心': { icon: '🌾', color: '#15803d' },
+      '澄文工作室': { icon: '🎨', color: '#0f766e' },
+      '其他':     { icon: '📦', color: '#475569' }
+    };
+    const FALLBACK_COLORS = ['#2563eb', '#0891b2', '#9333ea', '#c2410c', '#059669', '#be185d'];
+
+    let state = {
+      categories: [],
+      actionItems: [],
+      workArchive: [],
+      selectedCategory: '',
+      activeTab: 'tasks',
+      search: ''
+    };
+
+    function getStyle(name, idx) {
+      if (CATEGORY_STYLES[name]) return CATEGORY_STYLES[name];
+      return { icon: '📁', color: FALLBACK_COLORS[idx % FALLBACK_COLORS.length] };
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      setTimeout(() => el.classList.remove('show'), 2600);
+    }
+
+    function getConfig() {
+      return {
+        gasUrl: localStorage.getItem('dobby3_gas_url') || '',
+        secret: localStorage.getItem('dobby3_secret') || ''
+      };
+    }
+
+    function openSettingsModal() {
+      const cfg = getConfig();
+      document.getElementById('cfgGasUrl').value = cfg.gasUrl;
+      document.getElementById('cfgSecret').value = cfg.secret;
+      document.getElementById('settingsModal').classList.add('open');
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.remove('open');
+    }
+
+    function saveSettings() {
+      const gasUrl = document.getElementById('cfgGasUrl').value.trim();
+      const secret = document.getElementById('cfgSecret').value.trim();
+      if (!gasUrl || !gasUrl.startsWith('http')) {
+        showToast('請輸入正確的 GAS Web App 網址');
+        return;
+      }
+      localStorage.setItem('dobby3_gas_url', gasUrl);
+      localStorage.setItem('dobby3_secret', secret);
+      closeModal('settingsModal');
+      loadData();
+    }
+
+    async function loadData() {
+      const cfg = getConfig();
+      if (!cfg.gasUrl) {
+        openSettingsModal();
+        renderDemoEmpty();
+        return;
+      }
+      document.getElementById('lastUpdated').textContent = '載入中...';
+      try {
+        const sep = cfg.gasUrl.includes('?') ? '&' : '?';
+        const url = `${cfg.gasUrl}${sep}action=dashboard&key=${encodeURIComponent(cfg.secret)}`;
+        const resp = await fetch(url);
+        const data = await resp.json();
+        if (data.status !== 'ok') {
+          throw new Error(data.message || '驗證失敗，請檢查連線設定');
+        }
+        state.categories = data.categories || [];
+        state.actionItems = data.action_items || [];
+        state.workArchive = data.work_archive || [];
+
+        document.getElementById('lastUpdated').textContent = `最後更新：${data.updated_at}`;
+        if (data.sheet_url) {
+          const btn = document.getElementById('sheetLinkBtn');
+          btn.href = data.sheet_url;
+          btn.style.display = 'inline-flex';
+        }
+        renderAll();
+        showToast('✅ 已同步最新試算表資料');
+      } catch (err) {
+        document.getElementById('lastUpdated').textContent = '連線失敗';
+        showToast('❌ ' + err.message);
+      }
+    }
+
+    function renderDemoEmpty() {
+      document.getElementById('categoryGrid').innerHTML =
+        '<div class="empty-state" style="grid-column:1/-1;background:#fff;border-radius:16px;border:1px solid var(--border);">尚未設定 GAS 連線，請點右上角「⚙️ 連線設定」輸入 GAS 網址與密鑰！</div>';
+    }
+
+    function renderAll() {
+      renderStats();
+      renderCategories();
+      renderDetails();
+    }
+
+    function renderStats() {
+      const pending = state.actionItems.filter(x => x.status !== '已完成');
+      const high = pending.filter(x => x.priority === '高');
+      const done = state.actionItems.filter(x => x.status === '已完成');
+      document.getElementById('statPending').textContent = pending.length;
+      document.getElementById('statHigh').textContent = high.length;
+      document.getElementById('statDone').textContent = done.length;
+      document.getElementById('statArchive').textContent = state.workArchive.length;
+    }
+
+    function renderCategories() {
+      const grid = document.getElementById('categoryGrid');
+      grid.innerHTML = '';
+
+      // 確保所有在資料中出現過的分類都有卡片
+      const catNames = state.categories.map(c => c.name);
+      state.actionItems.forEach(a => { if (a.category && !catNames.includes(a.category)) catNames.push(a.category); });
+      state.workArchive.forEach(w => { if (w.category && !catNames.includes(w.category)) catNames.push(w.category); });
+
+      catNames.forEach((name, idx) => {
+        const st = getStyle(name, idx);
+        const catPending = state.actionItems.filter(x => x.category === name && x.status !== '已完成');
+        const catHigh = catPending.filter(x => x.priority === '高').length;
+        const catArchiveCount = state.workArchive.filter(x => x.category === name).length;
+
+        const card = document.createElement('div');
+        card.className = 'cat-card' + (state.selectedCategory === name ? ' active' : '');
+        card.style.setProperty('--accent', st.color);
+        card.onclick = () => selectCategory(state.selectedCategory === name ? '' : name);
+
+        const previewHtml = catPending.length > 0
+          ? catPending.slice(0, 3).map(t => {
+              const dot = t.priority === '高' ? '🔴' : (t.priority === '中' ? '🟡' : '🔵');
+              return `<li><span>${dot}</span><span class="txt">${escapeHtml(t.task)}</span></li>`;
+            }).join('')
+          : `<li style="color:#94a3b8;">🎉 目前無未完成待辦</li>`;
+
+        card.innerHTML = `
+          <div class="cat-top">
+            <div class="cat-title"><span>${st.icon}</span><span>${escapeHtml(name)}</span></div>
+            <span class="badge ${catPending.length > 0 ? 'has-todo' : 'all-clear'}">
+              ${catPending.length > 0 ? `待辦 ${catPending.length}` : '已清空'}
+            </span>
+          </div>
+          <ul class="cat-preview">${previewHtml}</ul>
+          <div class="cat-footer">
+            <span>${catHigh > 0 ? `🔥 緊急 ${catHigh} 筆` : '進度正常'}</span>
+            <span>歸檔 ${catArchiveCount} 筆</span>
+          </div>
+        `;
+        grid.appendChild(card);
+      });
+    }
+
+    function selectCategory(cat) {
+      state.selectedCategory = cat;
+      document.getElementById('clearCatBtn').style.display = cat ? 'inline-flex' : 'none';
+      renderCategories();
+      renderDetails();
+    }
+
+    function switchTab(tab) {
+      state.activeTab = tab;
+      document.getElementById('tabTasks').classList.toggle('active', tab === 'tasks');
+      document.getElementById('tabArchive').classList.toggle('active', tab === 'archive');
+      renderDetails();
+    }
+
+    function matchesSearch(objText) {
+      if (!state.search) return true;
+      return objText.toLowerCase().includes(state.search.toLowerCase());
+    }
+
+    function renderDetails() {
+      const showDone = document.getElementById('showDoneToggle').checked;
+      const cat = state.selectedCategory;
+
+      const filteredTasks = state.actionItems.filter(t => {
+        if (cat && t.category !== cat) return false;
+        if (!showDone && t.status === '已完成') return false;
+        return matchesSearch(`${t.category} ${t.task} ${t.assignee} ${t.due_date} ${t.source_note}`);
+      });
+
+      const filteredArchive = state.workArchive.filter(w => {
+        if (cat && w.category !== cat) return false;
+        return matchesSearch(`${w.category} ${w.title} ${w.summary} ${w.tags} ${w.people} ${w.source}`);
+      });
+
+      document.getElementById('countTasks').textContent = filteredTasks.length;
+      document.getElementById('countArchive').textContent = filteredArchive.length;
+      document.getElementById('detailTitle').textContent =
+        (cat ? `📂 分類：${cat}` : '📂 全部分類') + (state.search ? ` ｜ 搜尋：「${state.search}」` : '');
+
+      const container = document.getElementById('detailContent');
+      if (state.activeTab === 'tasks') {
+        if (filteredTasks.length === 0) {
+          container.innerHTML = '<div class="empty-state">目前沒有符合條件的待辦事項 ✨</div>';
+          return;
+        }
+        container.innerHTML = '<div class="task-list">' + filteredTasks.map(t => {
+          const pClass = t.priority === '高' ? 'pill-high' : (t.priority === '低' ? 'pill-low' : 'pill-mid');
+          const att = t.attachment_url ? ` · <a class="link-btn" href="${escapeAttr(t.attachment_url)}" target="_blank">📎 查看附件原圖</a>` : '';
+          return `
+            <div class="task-item ${t.status === '已完成' ? 'done' : ''}">
+              <div class="task-main">
+                <div class="task-meta">
+                  <span class="pill ${pClass}">優先:${escapeHtml(t.priority)}</span>
+                  <span class="pill pill-cat">${escapeHtml(t.category)}</span>
+                  <span style="color:var(--muted);">👤 ${escapeHtml(t.assignee || '待確認')}</span>
+                  <span style="color:var(--muted);">⏰ ${escapeHtml(t.due_date || '未指定')}</span>
+                </div>
+                <div class="task-title">${escapeHtml(t.task)}</div>
+                <div class="task-sub">${escapeHtml(t.date)} · ${escapeHtml(t.source_note || '')}${att}</div>
+              </div>
+              <select class="status-select st-${escapeAttr(t.status)}" onchange="updateStatus(${t.row_index}, this.value, ${escapeAttr(JSON.stringify(t.task))})">
+                ${['待辦', '進行中', '已完成', '暫緩'].map(s => `<option value="${s}" ${t.status === s ? 'selected' : ''}>${s}</option>`).join('')}
+              </select>
+            </div>
+          `;
+        }).join('') + '</div>';
+      } else {
+        if (filteredArchive.length === 0) {
+          container.innerHTML = '<div class="empty-state">目前沒有符合條件的工作歸類紀錄</div>';
+          return;
+        }
+        container.innerHTML = '<div class="archive-list">' + filteredArchive.map(w => {
+          const att = w.attachment_url ? ` · <a class="link-btn" href="${escapeAttr(w.attachment_url)}" target="_blank">📎 開啟附件</a>` : '';
+          return `
+            <div class="archive-item">
+              <div class="task-meta">
+                <span class="pill pill-cat">${escapeHtml(w.category)}</span>
+                <span style="color:var(--muted);">${escapeHtml(w.date)} ${escapeHtml(w.slot)}</span>
+                <span style="color:var(--muted);">來源：${escapeHtml(w.source)}</span>
+                ${w.people ? `<span style="color:var(--muted);">👥 ${escapeHtml(w.people)}</span>` : ''}
+                ${att}
+              </div>
+              <div class="archive-title">${escapeHtml(w.title)}</div>
+              <div class="archive-summary">${escapeHtml(w.summary)}</div>
+              ${w.tags ? `<div class="archive-tags">${escapeHtml(w.tags)}</div>` : ''}
+            </div>
+          `;
+        }).join('') + '</div>';
+      }
+    }
+
+    async function updateStatus(rowIndex, newStatus, taskText) {
+      const cfg = getConfig();
+      try {
+        const resp = await fetch(cfg.gasUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            secret_token: cfg.secret,
+            action: 'update_task_status',
+            row_index: rowIndex,
+            status: newStatus,
+            task: taskText
+          })
+        });
+        const res = await resp.json();
+        if (res.status !== 'ok') throw new Error(res.message || '更新失敗');
+        const target = state.actionItems.find(x => x.row_index === rowIndex);
+        if (target) target.status = newStatus;
+        renderAll();
+        showToast(`✅ 已更新狀態為「${newStatus}」`);
+      } catch (err) {
+        showToast('❌ ' + err.message);
+        loadData();
+      }
+    }
+
+    function openAddTaskModal() {
+      const sel = document.getElementById('newCategory');
+      const cats = state.categories.length > 0
+        ? state.categories.map(c => c.name)
+        : Object.keys(CATEGORY_STYLES);
+      sel.innerHTML = cats.map(c => `<option value="${escapeAttr(c)}" ${state.selectedCategory === c ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('');
+      document.getElementById('newTask').value = '';
+      document.getElementById('newDue').value = '';
+      document.getElementById('addTaskModal').classList.add('open');
+    }
+
+    async function submitNewTask() {
+      const cfg = getConfig();
+      const task = document.getElementById('newTask').value.trim();
+      if (!task) { showToast('請輸入待辦事項內容'); return; }
+      try {
+        const resp = await fetch(cfg.gasUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            secret_token: cfg.secret,
+            action: 'add_task',
+            category: document.getElementById('newCategory').value,
+            priority: document.getElementById('newPriority').value,
+            assignee: document.getElementById('newAssignee').value.trim() || '我',
+            due_date: document.getElementById('newDue').value.trim() || '未指定',
+            task: task
+          })
+        });
+        const res = await resp.json();
+        if (res.status !== 'ok') throw new Error(res.message || '新增失敗');
+        closeModal('addTaskModal');
+        showToast('✅ 已新增待辦並同步至試算表');
+        loadData();
+      } catch (err) {
+        showToast('❌ ' + err.message);
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str || '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    }
+    function escapeAttr(str) {
+      return escapeHtml(str).replace(/`/g, '&#96;');
+    }
+
+    document.getElementById('searchInput').addEventListener('input', e => {
+      state.search = e.target.value.trim();
+      renderDetails();
+    });
+
+    // 支援網址帶入一次性快速設定（#gas=...&key=...），存入 localStorage 後立刻清除網址列避免外流
+    (function bootstrapFromHash() {
+      if (location.hash && location.hash.includes('gas=')) {
+        const params = new URLSearchParams(location.hash.slice(1));
+        const g = params.get('gas');
+        const k = params.get('key');
+        if (g) localStorage.setItem('dobby3_gas_url', g);
+        if (k) localStorage.setItem('dobby3_secret', k);
+        history.replaceState(null, '', location.pathname + location.search);
+      }
+    })();
+
+    loadData();
+  </script>
+</body>
+</html>
